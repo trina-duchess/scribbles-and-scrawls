@@ -47,7 +47,8 @@ main{display:flex;flex-direction:column;align-items:center;padding:10px 16px 24p
 .lp{box-shadow:inset -22px 0 26px -20px rgba(0,0,0,.28);border-radius:3px 0 0 3px}
 .rp{box-shadow:inset 22px 0 26px -20px rgba(0,0,0,.28);border-radius:0 3px 3px 0}
 .single .page{border-radius:3px;box-shadow:none}
-.pin{position:absolute;inset:34px 30px 46px 34px;overflow:hidden}
+.pin{position:absolute;inset:34px 30px 46px 34px;overflow:hidden;display:flex;flex-direction:column}
+.pin:has(.write){overflow-y:auto}
 .editing .pin{overflow:auto}
 .folio{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:13px;color:#8a7f78}
 .blank{background:#fbf7ec url(endpaper.webp) center/260px repeat}
@@ -57,7 +58,15 @@ main{display:flex;flex-direction:column;align-items:center;padding:10px 16px 24p
 .orn{width:70px;height:12px;color:var(--accent)}
 .ch .n{font-size:15px;color:#7a6f68}.ch h2{font:600 40px/1.05 "Cormorant Garamond",Georgia,serif;margin:0}
 .sec h3{font:600 27px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 6px;color:var(--accent)}
-.note{font:italic 14.5px/1.5 Lora,Georgia,serif;color:#6b605a;margin:0 0 14px}
+.write{font:17px/1.65 Lora,Georgia,serif;color:#2a2422;margin:0 0 12px;white-space:pre-wrap;outline:none;cursor:text}
+.write.first{flex:1}
+.write:empty::before{content:attr(data-ph);color:#b3aaa3;font-style:italic}
+.write:focus{box-shadow:inset 0 -1px 0 #c9d6c9}
+.onote{font:italic 15px/1.5 Lora,Georgia,serif;color:var(--soft);margin:0 0 14px}
+.dbody h3{font:600 22px/1.15 "Cormorant Garamond",Georgia,serif;margin:18px 0 8px}
+.jent{border-left:3px solid #9cbca3;padding:4px 0 4px 12px;margin:0 0 14px}
+.jent .jd{font-size:13px;color:#4f7a58}.jent p{font:400 21px/1.35 Caveat,"Segoe Print",cursive;color:light-dark(#1f2f57,#c9d4f0);margin:2px 0 6px;white-space:pre-wrap}
+.jent button{min-height:36px;font-size:13px;padding:0 12px}
 .entry{margin:0 0 12px}
 .date{font:500 13px/28px Lora,Georgia,serif;color:#4f7a58}
 .hand{font:400 21px/28px Caveat,"Segoe Print",cursive;color:var(--hand);margin:0;white-space:pre-wrap}
@@ -119,7 +128,7 @@ dialog p,dialog li{font-size:15px}
       <span id="ind" aria-live="polite"></span>
       <button class="turnb" id="next" aria-label="Next page">›</button>
       <select id="toc" aria-label="Go to section"></select>
-      <button id="convBtn">Conversations</button>
+      <button id="convBtn">Journal &amp; conversations</button>
       <button id="edit" aria-pressed="false">Edit text</button>
       <button id="copy">Copy all text</button>
       <button id="photoBtn">Cover photo</button>
@@ -130,9 +139,13 @@ dialog p,dialog li{font-size:15px}
     <div id="status" aria-live="polite"></div>
   </div>
 </main>
-<aside class="drawer" id="drawer" aria-label="Conversations">
-  <div class="dhead"><div><h2>Conversations</h2><p id="dsec"></p></div><button id="dclose" aria-label="Close">Close</button></div>
+<aside class="drawer" id="drawer" aria-label="Journal and conversations">
+  <div class="dhead"><div><h2 id="dsec">Journal &amp; conversations</h2></div><button id="dclose" aria-label="Close">Close</button></div>
   <div class="dbody">
+    <p class="onote" id="dnote"></p>
+    <h3>Trudy’s journal entries</h3>
+    <div id="jList"></div>
+    <h3>Conversations</h3>
     <div id="convList"></div>
     <details id="addBox" open>
       <summary><strong>Add a conversation</strong></summary>
@@ -172,13 +185,13 @@ const enc=str=>{const by=new TextEncoder().encode(str);let s='';for(let i=0;i<by
 const status=t=>{$('status').textContent=t};
 async function load(){
   status('Opening the book…');
-  if(PREVIEW){DATA=JSON.parse(await (await fetch('book.json')).text());DATA.conversations=DATA.conversations||[];B=DATA.blocks;status('');return}
+  if(PREVIEW){DATA=JSON.parse(await (await fetch('book.json')).text());DATA.conversations=DATA.conversations||[];DATA.journal=DATA.journal||[];B=DATA.blocks;status('');return}
   const r=await fetch(API,{headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},cache:'no-store'});
   if(r.status===401||r.status===403||r.status===404)throw new Error('key');
   if(!r.ok)throw new Error('net');
   const j=await r.json();sha=j.sha;
   DATA=JSON.parse(j.encoding==='base64'&&j.content?dec(j.content):await (await fetch(j.download_url)).text());
-  DATA.conversations=DATA.conversations||[];B=DATA.blocks;status('');
+  DATA.conversations=DATA.conversations||[];DATA.journal=DATA.journal||[];B=DATA.blocks;status('');
 }
 let saveT=null,saving=false,again=false;
 function queueSave(msg){clearTimeout(saveT);status('Unsaved changes…');saveT=setTimeout(()=>save(msg),1500)}
@@ -197,7 +210,7 @@ const orn='<svg class="orn" viewBox="0 0 70 12" aria-hidden="true"><path d="M2 6
 function html(b,i){
   if(b.k==='title')return `<div class="tp">${orn}<h2>${esc(DATA.title)}</h2><div class="sub">${esc(DATA.subtitle)}</div>${orn}<div class="by">${esc(DATA.author)}</div></div>`;
   if(b.k==='chapter')return `<div class="ch"><div class="n">${esc(b.n)}</div><h2 data-id="${i}" data-f="t">${esc(b.t)}</h2>${orn}</div>`;
-  if(b.k==='section')return `<div class="sec"><h3 data-id="${i}" data-f="t">${esc(b.t)}</h3><p class="note" data-id="${i}" data-f="note">${esc(b.note)}</p></div>`;
+  if(b.k==='section')return `<div class="sec"><h3 data-id="${i}" data-f="t">${esc(b.t)}</h3></div>`;
   return `<div class="entry"><div class="date" data-id="${i}" data-f="d">${esc(b.d)}</div><p class="hand" data-id="${i}" data-f="t">${esc(b.t)}</p></div>`;
 }
 const book=$('book'),L=$('L'),R=$('R'),M=$('measure');
@@ -209,19 +222,26 @@ function size(){
   document.documentElement.style.setProperty('--pw',Math.floor(pw)+'px');document.documentElement.style.setProperty('--ph',Math.floor(ph)+'px');
   book.classList.toggle('single',!spread);L.style.display=spread?'':'none';
 }
+let PIECES={};
+const writeHTML=(i,j)=>`<p class="write${j===0?' first':''}" data-w="${i}" data-part="${j}" contenteditable="true" data-ph="${j===0?'Begin writing here…':''}">${esc(PIECES[i][j])}</p>`;
+const itemHTML=x=>B[x.i].k==='write'?writeHTML(x.i,x.j):html(B[x.i],x.i);
 function paginate(){
-  const inn=M.querySelector('.pin');pages=[];let cur=[];inn.innerHTML='';
+  const inn=M.querySelector('.pin');pages=[];PIECES={};let cur=[];inn.innerHTML='';
+  const add=x=>{
+    inn.insertAdjacentHTML('beforeend',itemHTML(x));cur.push(x);
+    if(inn.scrollHeight>inn.clientHeight+1&&cur.length>1){cur.pop();pages.push(cur);cur=[x];inn.innerHTML=itemHTML(x)}
+  };
   B.forEach((b,i)=>{
     if(b.brk&&cur.length){pages.push(cur);cur=[];inn.innerHTML=''}
-    inn.insertAdjacentHTML('beforeend',html(b,i));cur.push(i);
-    if(inn.scrollHeight>inn.clientHeight+1&&cur.length>1){cur.pop();pages.push(cur);cur=[i];inn.innerHTML=html(b,i)}
+    if(b.k==='write'){PIECES[i]=(b.t||'').split(/\n{2,}/);PIECES[i].forEach((_,j)=>add({i,j}))}
+    else add({i,j:0});
   });
   if(cur.length)pages.push(cur);
 }
 const seq=()=>spread?[null,...pages.map((_,n)=>n)]:pages.map((_,n)=>n);
 function inner(p){
   if(p==null)return '';
-  const body=pages[p].map(i=>html(B[i],i)).join('');const k=B[pages[p][0]].k;
+  const body=pages[p].map(itemHTML).join('');const k=B[pages[p][0].i].k;
   return `<div class="pin">${body}</div>${k==='title'||k==='chapter'?'':`<div class="folio">${p+1}</div>`}`;
 }
 function face(el,p){el.innerHTML=inner(p);el.classList.toggle('blank',p==null)}
@@ -232,13 +252,20 @@ function show(){
   if(spread){face(L,s[idx*2]);face(R,s[idx*2+1])}else{face(R,s[idx]);R.classList.remove('fade');void R.offsetWidth;R.classList.add('fade')}
   setEdit();ind();
 }
-function curSection(){const top=Math.max(...pages[curPage()]);let sec=-1;B.forEach((b,i)=>{if(b.k==='section'&&i<=top)sec=i});return sec}
+let chosen=null;
+const secOfPage=p=>{if(p==null)return -1;const top=Math.max(...pages[p].map(x=>x.i));let sec=-1;B.forEach((b,i)=>{if(b.k==='section'&&i<=top)sec=i});return sec};
+function curSection(){
+  const s=seq(),vis=(spread?[s[idx*2],s[idx*2+1]]:[s[idx]]).filter(x=>x!=null);
+  const secs=vis.map(secOfPage);
+  if(chosen!=null&&secs.includes(chosen))return chosen;
+  return secs[secs.length-1]??-1;
+}
 function ind(){
   const s=seq();let t;
   if(spread){const n=[s[idx*2],s[idx*2+1]].filter(x=>x!=null).map(x=>x+1);t=n.length>1?`Pages ${n[0]}–${n[1]} of ${pages.length}`:`Page ${n[0]} of ${pages.length}`}else t=`Page ${idx+1} of ${pages.length}`;
   $('ind').textContent=isOpen?t:'Cover';$('prev').disabled=idx<=0;$('next').disabled=idx>=total()-1;
   const sec=curSection();$('toc').value=String(sec<0?0:sec);
-  const c=sec<0?0:DATA.conversations.filter(x=>x.section===B[sec].id).length;$('convBtn').textContent=c?`Conversations (${c})`:'Conversations';
+  
   if($('drawer').classList.contains('open'))renderConv();
 }
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -253,30 +280,41 @@ function turn(dir){
   let done=false;const fin=()=>{if(done)return;done=true;idx=n;leaf.remove();show();busy=false};
   leaf.addEventListener('transitionend',fin);setTimeout(fin,1000);
 }
-function goBlock(bi){const p=pages.findIndex(pg=>pg.includes(bi));idx=p<0?0:(spread?Math.floor((p+1)/2):p);show()}
+function goBlock(bi){const p=pages.findIndex(pg=>pg.some(x=>x.i===bi));idx=p<0?0:(spread?Math.floor((p+1)/2):p);show()}
+book.addEventListener('focusout',e=>{
+  const w=e.target.closest('[data-w]');if(!w)return;const pin=w.closest('.pin');
+  if(pin&&pin.scrollHeight>pin.clientHeight+1){const i=+w.dataset.w;paginate();goBlock(i)}
+});
 function setEdit(){book.classList.toggle('editing',editing);book.querySelectorAll('[data-id]').forEach(el=>{el.contentEditable=editing?'true':'false'})}
-book.addEventListener('input',e=>{const el=e.target.closest('[data-id]');if(!el)return;B[+el.dataset.id][el.dataset.f]=el.innerText;queueSave('Edit text')});
+book.addEventListener('input',e=>{
+  const w=e.target.closest('[data-w]');
+  if(w){const i=+w.dataset.w,j=+w.dataset.part;PIECES[i][j]=w.innerText.replace(/\n$/,'');B[i].t=PIECES[i].join('\n\n');queueSave('Writing: '+(B[curSection()]?.t||''));return}
+  const el=e.target.closest('[data-id]');if(!el)return;B[+el.dataset.id][el.dataset.f]=el.innerText;queueSave('Edit text')});
 $('edit').addEventListener('click',()=>{
   editing=!editing;$('edit').setAttribute('aria-pressed',String(editing));$('edit').textContent=editing?'Done editing':'Edit text';
   $('hint').textContent=editing?'Click any words on the page to change them. Changes save for everyone.':'Turn pages with the arrows, your keyboard, or a swipe.';
-  if(!editing){const keep=pages[curPage()][0];paginate();goBlock(keep)}else setEdit();
+  if(!editing){const keep=pages[curPage()][0].i;paginate();goBlock(keep)}else setEdit();
 });
 $('copy').addEventListener('click',async()=>{
-  const txt=B.map(b=>b.k==='title'?`${DATA.title}\n${DATA.subtitle}\n${DATA.author}\n`:b.k==='chapter'?`${b.n}\n${b.t}\n`:b.k==='section'?`\n${b.t}\n(${b.note})\n`:`${b.d}\n${b.t}\n`).join('\n');
+  const txt=B.map(b=>b.k==='title'?`${DATA.title}\n${DATA.subtitle}\n${DATA.author}\n`:b.k==='chapter'?`${b.n}\n${b.t}\n`:b.k==='section'?`\n${b.t}\n`:b.k==='write'?`${b.t||''}\n`:`${b.d}\n${b.t}\n`).join('\n');
   try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}
   setTimeout(()=>{$('copy').textContent='Copy all text'},1800);
 });
 $('prev').addEventListener('click',()=>turn(-1));$('next').addEventListener('click',()=>isOpen?turn(1):openBook());
-document.addEventListener('keydown',e=>{if(editing||e.target.closest('input,textarea,select,dialog,.drawer'))return;if(e.key==='ArrowRight')isOpen?turn(1):openBook();if(e.key==='ArrowLeft')turn(-1)});
-let sx=null;book.addEventListener('pointerdown',e=>{if(!editing)sx=e.clientX});
+document.addEventListener('keydown',e=>{if(editing||e.target.isContentEditable||e.target.closest('input,textarea,select,dialog,.drawer'))return;if(e.key==='ArrowRight')isOpen?turn(1):openBook();if(e.key==='ArrowLeft')turn(-1)});
+let sx=null;book.addEventListener('pointerdown',e=>{sx=(editing||e.target.closest('[contenteditable=true]'))?null:e.clientX});
 book.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>50){if(!isOpen){if(dx<0)openBook()}else turn(dx<0?1:-1)}});
-$('toc').addEventListener('change',()=>goBlock(+$('toc').value));
+// tapping a page makes its section the current one (for the picker and the side panel)
+[L,R].forEach(el=>el.addEventListener('click',()=>{const s=seq();const p=spread?s[idx*2+(el===R?1:0)]:s[idx];const sec=secOfPage(p);if(sec>=0&&sec!==curSection()){chosen=sec;ind()}}));
+$('toc').addEventListener('change',()=>{const v=+$('toc').value;chosen=B[v]&&B[v].k==='section'?v:null;goBlock(v)});
 // conversations
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 function renderConv(){
   const sec=curSection();
-  if(sec<0){$('dsec').textContent='Turn to a section to see its conversations.';$('convList').innerHTML='';$('addBox').hidden=true;return}
-  $('addBox').hidden=false;$('dsec').textContent=B[sec].t;
+  if(sec<0){$('dsec').textContent='Journal & conversations';$('dnote').textContent='Turn to a section to see its journal entries and conversations.';$('jList').innerHTML='';$('convList').innerHTML='';$('addBox').hidden=true;return}
+  $('addBox').hidden=false;$('dsec').textContent=B[sec].t;$('dnote').textContent=B[sec].note?'Outline: '+B[sec].note:'';
+  const js=DATA.journal.filter(x=>x.section===B[sec].id);
+  $('jList').innerHTML=js.length?js.map(x=>`<div class="jent"><div class="jd">${esc(x.d)}</div><p>${esc(x.t)}</p><button data-cp="${esc(x.id)}">Copy</button></div>`).join(''):'<p class="empty">No journal entries for this section yet.</p>';
   const list=DATA.conversations.filter(c=>c.section===B[sec].id).sort((a,b)=>b.date.localeCompare(a.date));
   $('convList').innerHTML=list.length?list.map(c=>`<details class="conv"><summary>${esc(c.title||'Conversation')}<br><small>${esc(c.date)}</small></summary><pre>${esc(c.text)}</pre><button data-del="${esc(c.id)}">Delete</button></details>`).join(''):'<p class="empty">No conversations saved for this section yet.</p>';
 }
@@ -287,6 +325,11 @@ $('cSave').addEventListener('click',()=>{
   const sec=curSection(),text=$('cText').value.trim();if(sec<0||!text){$('cText').focus();return}
   DATA.conversations.push({id:'c'+Date.now(),section:B[sec].id,title:$('cTitle').value.trim(),date:$('cDate').value||today(),text});
   $('cTitle').value='';$('cText').value='';$('cFile').value='';renderConv();ind();save('Add conversation: '+B[sec].t);
+});
+$('jList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-cp]');if(!b)return;const x=DATA.journal.find(j=>j.id===b.dataset.cp);
+  try{await navigator.clipboard.writeText(`${x.d}\n${x.t}`);b.textContent='Copied'}catch(err){b.textContent='Copy blocked'}
+  setTimeout(()=>{b.textContent='Copy'},1500);
 });
 let pendingDel=null;
 $('convList').addEventListener('click',e=>{
@@ -340,7 +383,7 @@ function startBook(){
   $('cTitleTxt').textContent=DATA.title;$('cSubTxt').textContent=DATA.subtitle;$('cByTxt').textContent=DATA.author;
   size();paginate();idx=0;show();loadCover();
 }
-let rt;addEventListener('resize',()=>{if(!DATA)return;clearTimeout(rt);rt=setTimeout(()=>{const keep=pages[curPage()][0];size();paginate();goBlock(keep)},200)});
+let rt;addEventListener('resize',()=>{if(!DATA)return;clearTimeout(rt);rt=setTimeout(()=>{const keep=pages[curPage()][0].i;size();paginate();goBlock(keep)},200)});
 async function init(){
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
   if(!token){$('gate').hidden=false;return}
