@@ -39,7 +39,6 @@ main{display:flex;flex-direction:column;align-items:center;padding:10px 16px 24p
 .cframe{width:68%;aspect-ratio:4/5;border:6px solid #f6f1e6;box-shadow:0 6px 16px -6px rgba(0,0,0,.6);background:#fbf7ec url(endpaper.webp) center/180px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .cframe img{width:100%;height:100%;object-fit:cover;display:block}
 .cframe span{background:rgba(253,252,250,.92);color:#2a2422;font-size:14px;padding:8px 12px;border-radius:6px;max-width:80%}
-.ctap{font-size:13px;opacity:.75}
 .cb{transform:rotateY(180deg);border-radius:8px 2px 2px 8px;background:#fbf7ec url(endpaper.webp) center/260px repeat}
 .page{width:var(--pw);height:var(--ph);position:relative;overflow:hidden;color:var(--pi);background:var(--paper)}
 .lp{box-shadow:inset -22px 0 26px -20px rgba(0,0,0,.28);border-radius:3px 0 0 3px}
@@ -111,7 +110,7 @@ dialog p,dialog li{font-size:15px}
   </div>
   <div id="app" hidden>
     <div class="board"><div class="book closed" id="book"><div class="page lp" id="L"></div><div class="page rp" id="R"></div>
-      <button class="cover" id="cover" aria-label="Open the book"><div class="cf"><h2 id="cTitleTxt"></h2><div class="csub" id="cSubTxt"></div><div class="cframe" id="cframe"><span>Add a cover photo with the Cover photo button</span></div><div class="cby" id="cByTxt"></div><div class="ctap">Tap to open</div></div><div class="cb"></div></button></div></div>
+      <button class="cover" id="cover" aria-label="Open the book"><div class="cf"><h2 id="cTitleTxt"></h2><div class="csub" id="cSubTxt"></div><div class="cframe" id="cframe"><span>Add a cover photo with the Cover photo button</span></div><div class="cby" id="cByTxt"></div></div><div class="cb"></div></button></div></div>
     <div class="bar">
       <button class="turnb" id="prev" aria-label="Previous page">‹</button>
       <span id="ind" aria-live="polite"></span>
