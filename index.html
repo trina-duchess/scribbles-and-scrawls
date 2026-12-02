@@ -69,6 +69,12 @@ main{display:flex;flex-direction:column;align-items:center;padding:10px 16px 24p
 .jent{border-left:3px solid #9cbca3;padding:4px 0 4px 12px;margin:0 0 14px}
 .jent .jd{font-size:13px;color:#4f7a58}.jent p{font:400 21px/1.35 Caveat,"Segoe Print",cursive;color:light-dark(#1f2f57,#c9d4f0);margin:2px 0 6px;white-space:pre-wrap}
 .jent button{min-height:36px;font-size:13px;padding:0 12px}
+.jtheme{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;background:light-dark(#fff,#1f1c1b)}
+.jtheme>summary{cursor:pointer;padding:12px 14px;font:600 18px/1.2 "Cormorant Garamond",Georgia,serif;list-style-position:inside}
+.jtheme>summary small{font:400 13px Lora,Georgia,serif;color:var(--soft);margin-left:6px}
+.jtheme[open]>summary{border-bottom:1px solid var(--line)}
+.jtheme .jin{padding:10px 14px 4px}
+.jyr{font:600 15px Lora,Georgia,serif;color:var(--accent);margin:6px 0 8px}
 .entry{margin:0 0 12px}
 .date{font:500 13px/28px Lora,Georgia,serif;color:#4f7a58}
 .hand{font:400 21px/28px Caveat,"Segoe Print",cursive;color:var(--hand);margin:0;white-space:pre-wrap}
@@ -349,7 +355,13 @@ function renderConv(){
   if(sec<0){$('dsec').textContent='Journal & conversations';$('dnote').textContent='Turn to a section to see its journal entries and conversations.';$('jList').innerHTML='';$('convList').innerHTML='';$('addBox').hidden=true;return}
   $('addBox').hidden=false;$('dsec').textContent=B[sec].t;$('dnote').textContent=B[sec].note?'Outline: '+B[sec].note:'';
   const js=DATA.journal.filter(x=>x.section===B[sec].id);
-  $('jList').innerHTML=js.length?js.map(x=>`<div class="jent"><div class="jd">${esc(x.d)}</div><p>${esc(x.t)}</p><button data-cp="${esc(x.id)}">Copy</button></div>`).join(''):'<p class="empty">No journal entries for this section yet.</p>';
+  const ent=x=>`<div class="jent"><div class="jd">${esc(x.d)}</div><p>${esc(x.t)}</p><button data-cp="${esc(x.id)}">Copy</button></div>`;
+  if(!js.length)$('jList').innerHTML='<p class="empty">No journal entries for this section yet.</p>';
+  else if(js.some(x=>x.theme)){
+    const themes=[...new Set(js.map(x=>x.theme||'Other'))];
+    $('jList').innerHTML=themes.map(t=>{const te=js.filter(x=>(x.theme||'Other')===t);const yrs=[...new Set(te.map(x=>x.year))];
+      return `<details class="jtheme"><summary>${esc(t)}<small>${te.length} entries</small></summary><div class="jin">${yrs.map(y=>`<div class="jyr">${esc(y)}</div>${te.filter(x=>x.year===y).map(ent).join('')}`).join('')}</div></details>`}).join('');
+  }else $('jList').innerHTML=js.map(ent).join('');
   const list=DATA.conversations.filter(c=>c.section===B[sec].id).sort((a,b)=>b.date.localeCompare(a.date));
   $('convList').innerHTML=list.length?list.map(c=>`<details class="conv"><summary>${esc(c.title||'Conversation')}<br><small>${esc(c.date)}</small></summary><pre>${esc(c.text)}</pre><button data-del="${esc(c.id)}">Delete</button></details>`).join(''):'<p class="empty">No conversations saved for this section yet.</p>';
 }
