@@ -23,7 +23,22 @@ header h1{font:600 32px/1.05 "Cormorant Garamond",Georgia,serif;margin:0;text-wr
 header p{margin:0;color:var(--soft);font-size:14px}
 main{display:flex;flex-direction:column;align-items:center;padding:10px 16px 24px}
 .board{background:var(--cloth) url(endpaper.webp) center/260px repeat;padding:12px;border-radius:5px;box-shadow:0 18px 40px -14px rgba(0,0,0,.55);touch-action:pan-y}
-.book{position:relative;display:flex;perspective:2400px}
+.book{position:relative;display:flex;perspective:2400px;transition:transform .8s cubic-bezier(.3,.1,.2,1)}
+.book.closed{transform:translateX(calc(var(--pw) * -.5))}.book.single.closed{transform:none}
+.book.closed #L{visibility:hidden}
+.cover{position:absolute;top:-12px;left:var(--pw);width:calc(var(--pw) + 12px);height:calc(var(--ph) + 24px);transform-style:preserve-3d;transform-origin:left center;transition:transform .9s cubic-bezier(.3,.1,.2,1);z-index:10;cursor:pointer;border:0;padding:0;background:none;border-radius:0}
+.single .cover{left:0}
+.cover.open{transform:rotateY(-180deg)}
+.cover:focus-visible{outline:3px solid #4b6fa8;outline-offset:4px}
+.cf,.cb{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.cf{border-radius:2px 8px 8px 2px;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 1px,transparent 1px 3px),linear-gradient(90deg,#24492d,#2f5d3a 12%,#336540 60%,#2b5535);box-shadow:inset 6px 0 8px -4px rgba(0,0,0,.45),0 18px 40px -14px rgba(0,0,0,.55);color:#f6f1e6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:8% 9%;text-align:center}
+.cf h2{font:600 clamp(28px,calc(var(--pw) * .085),44px)/1.05 "Cormorant Garamond",Georgia,serif;margin:0;text-wrap:balance}
+.cf .csub{font:italic 16px/1.4 Lora,Georgia,serif;opacity:.9}.cf .cby{font-size:15px;opacity:.9}
+.cframe{width:68%;aspect-ratio:4/5;border:6px solid #f6f1e6;box-shadow:0 6px 16px -6px rgba(0,0,0,.6);background:#fbf7ec url(endpaper.webp) center/180px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cframe img{width:100%;height:100%;object-fit:cover;display:block}
+.cframe span{background:rgba(253,252,250,.92);color:#2a2422;font-size:14px;padding:8px 12px;border-radius:6px;max-width:80%}
+.ctap{font-size:13px;opacity:.75}
+.cb{transform:rotateY(180deg);border-radius:8px 2px 2px 8px;background:#fbf7ec url(endpaper.webp) center/260px repeat}
 .page{width:var(--pw);height:var(--ph);position:relative;overflow:hidden;color:var(--pi);background:var(--paper)}
 .lp{box-shadow:inset -22px 0 26px -20px rgba(0,0,0,.28);border-radius:3px 0 0 3px}
 .rp{box-shadow:inset 22px 0 26px -20px rgba(0,0,0,.28);border-radius:0 3px 3px 0}
@@ -93,7 +108,8 @@ dialog p,dialog li{font-size:15px}
     <button class="primary" id="gateBtn">Connect this device</button>
   </div>
   <div id="app" hidden>
-    <div class="board"><div class="book" id="book"><div class="page lp" id="L"></div><div class="page rp" id="R"></div></div></div>
+    <div class="board"><div class="book closed" id="book"><div class="page lp" id="L"></div><div class="page rp" id="R"></div>
+      <button class="cover" id="cover" aria-label="Open the book"><div class="cf"><h2 id="cTitleTxt"></h2><div class="csub" id="cSubTxt"></div><div class="cframe" id="cframe"><span>Add a cover photo with the Cover photo button</span></div><div class="cby" id="cByTxt"></div><div class="ctap">Tap to open</div></div><div class="cb"></div></button></div></div>
     <div class="bar">
       <button class="turnb" id="prev" aria-label="Previous page">‹</button>
       <span id="ind" aria-live="polite"></span>
@@ -102,6 +118,9 @@ dialog p,dialog li{font-size:15px}
       <button id="convBtn">Conversations</button>
       <button id="edit" aria-pressed="false">Edit text</button>
       <button id="copy">Copy all text</button>
+      <button id="photoBtn">Cover photo</button>
+      <button id="closeBtn">Close book</button>
+      <input id="photoIn" type="file" accept="image/*" hidden>
     </div>
     <p class="hint" id="hint">Turn pages with the arrows, your keyboard, or a swipe.</p>
     <div id="status" aria-live="polite"></div>
@@ -140,13 +159,16 @@ const OWNER='trina-duchess',REPO='scribbles-and-scrawls-data',FILE='book.json';
 const API=`https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}`;
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-let token=store.get('ss-token'),DATA=null,sha=null,B=[];
+const PREVIEW=window.PREVIEW_MODE===true;
+let token=PREVIEW?'preview':store.get('ss-token'),DATA=null,sha=null,B=[],coverSha=null,isOpen=false;
+const IMG_API=`https://api.github.com/repos/${OWNER}/${REPO}/contents/cover.jpg`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dec=b64=>new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g,'')),c=>c.charCodeAt(0)));
 const enc=str=>{const by=new TextEncoder().encode(str);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode(...by.subarray(i,i+8192));return btoa(s)};
 const status=t=>{$('status').textContent=t};
 async function load(){
   status('Opening the book…');
+  if(PREVIEW){DATA=JSON.parse(await (await fetch('book.json')).text());DATA.conversations=DATA.conversations||[];B=DATA.blocks;status('');return}
   const r=await fetch(API,{headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},cache:'no-store'});
   if(r.status===401||r.status===403||r.status===404)throw new Error('key');
   if(!r.ok)throw new Error('net');
@@ -157,6 +179,7 @@ async function load(){
 let saveT=null,saving=false,again=false;
 function queueSave(msg){clearTimeout(saveT);status('Unsaved changes…');saveT=setTimeout(()=>save(msg),1500)}
 async function save(msg){
+  if(PREVIEW){status('Preview — changes are not saved');return}
   if(saving){again=true;return}saving=true;status('Saving…');
   try{
     const r=await fetch(API,{method:'PUT',headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},body:JSON.stringify({message:msg||'Update book',content:enc(JSON.stringify(DATA,null,1)),sha})});
@@ -209,7 +232,7 @@ function curSection(){const top=Math.max(...pages[curPage()]);let sec=-1;B.forEa
 function ind(){
   const s=seq();let t;
   if(spread){const n=[s[idx*2],s[idx*2+1]].filter(x=>x!=null).map(x=>x+1);t=n.length>1?`Pages ${n[0]}–${n[1]} of ${pages.length}`:`Page ${n[0]} of ${pages.length}`}else t=`Page ${idx+1} of ${pages.length}`;
-  $('ind').textContent=t;$('prev').disabled=idx<=0;$('next').disabled=idx>=total()-1;
+  $('ind').textContent=isOpen?t:'Cover';$('prev').disabled=idx<=0;$('next').disabled=idx>=total()-1;
   const sec=curSection();$('toc').value=String(sec<0?0:sec);
   const c=sec<0?0:DATA.conversations.filter(x=>x.section===B[sec].id).length;$('convBtn').textContent=c?`Conversations (${c})`:'Conversations';
   if($('drawer').classList.contains('open'))renderConv();
@@ -239,10 +262,10 @@ $('copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}
   setTimeout(()=>{$('copy').textContent='Copy all text'},1800);
 });
-$('prev').addEventListener('click',()=>turn(-1));$('next').addEventListener('click',()=>turn(1));
-document.addEventListener('keydown',e=>{if(editing||e.target.closest('input,textarea,select,dialog,.drawer'))return;if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)});
+$('prev').addEventListener('click',()=>turn(-1));$('next').addEventListener('click',()=>isOpen?turn(1):openBook());
+document.addEventListener('keydown',e=>{if(editing||e.target.closest('input,textarea,select,dialog,.drawer'))return;if(e.key==='ArrowRight')isOpen?turn(1):openBook();if(e.key==='ArrowLeft')turn(-1)});
 let sx=null;book.addEventListener('pointerdown',e=>{if(!editing)sx=e.clientX});
-book.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>50)turn(dx<0?1:-1)});
+book.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>50){if(!isOpen){if(dx<0)openBook()}else turn(dx<0?1:-1)}});
 $('toc').addEventListener('change',()=>goBlock(+$('toc').value));
 // conversations
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -274,10 +297,44 @@ $('tokCancel').addEventListener('click',()=>$('conn').close());
 $('tokForget').addEventListener('click',()=>{store.del('ss-token');token=null;$('conn').close();location.reload()});
 $('tokSave').addEventListener('click',async()=>{token=$('tok').value.trim();if(!token)return;$('tokMsg').textContent='Checking…';
   try{await load();store.set('ss-token',token);$('conn').close();startBook()}catch(e){$('tokMsg').textContent=e.message==='key'?'That key did not open the book. Check it and try again.':'Could not reach GitHub. Check the internet connection.'}});
+async function loadCover(){
+  if(PREVIEW)return;
+  try{const r=await fetch(IMG_API,{headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},cache:'no-store'});
+    if(!r.ok)return;const j=await r.json();coverSha=j.sha;if(j.content)setCover('data:image/jpeg;base64,'+j.content.replace(/\n/g,''))}catch(e){}
+}
+function setCover(url){$('cframe').innerHTML=`<img alt="Cover photo" src="${esc(url)}">`}
+function openBook(){
+  if(isOpen)return;isOpen=true;const c=$('cover');idx=0;show();
+  book.classList.remove('closed');c.classList.add('open');
+  const done=()=>{c.hidden=true;$('next').focus({preventScroll:true})};
+  if(reduce)done();else setTimeout(done,950);
+}
+function closeBook(){
+  if(!isOpen||busy)return;isOpen=false;const c=$('cover');idx=0;show();
+  c.hidden=false;void c.offsetWidth;c.classList.remove('open');book.classList.add('closed');
+}
+$('cover').addEventListener('click',openBook);
+$('closeBtn').addEventListener('click',closeBook);
+$('photoBtn').addEventListener('click',()=>$('photoIn').click());
+$('photoIn').addEventListener('change',async()=>{
+  const f=$('photoIn').files[0];if(!f)return;status('Preparing the photo…');
+  try{
+    const img=await createImageBitmap(f);const k=Math.min(1,1400/Math.max(img.width,img.height));
+    const cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);const url=cv.toDataURL('image/jpeg',.86);setCover(url);
+    if(PREVIEW){status('Preview — photo not saved');return}
+    status('Saving the cover photo…');
+    const body={message:'Cover photo',content:url.split(',')[1]};if(coverSha)body.sha=coverSha;
+    const r=await fetch(IMG_API,{method:'PUT',headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error(r.status);coverSha=(await r.json()).content.sha;status('Cover photo saved');
+  }catch(e){status('Could not save the photo — try again.')}
+  $('photoIn').value='';
+});
 function startBook(){
   $('gate').hidden=true;$('app').hidden=false;
   $('toc').innerHTML='<option value="0">Title page</option>'+B.map((b,i)=>b.k==='section'?`<option value="${i}">${esc(b.t)}</option>`:'').join('');
-  size();paginate();idx=0;show();
+  $('cTitleTxt').textContent=DATA.title;$('cSubTxt').textContent=DATA.subtitle;$('cByTxt').textContent=DATA.author;
+  size();paginate();idx=0;show();loadCover();
 }
 let rt;addEventListener('resize',()=>{if(!DATA)return;clearTimeout(rt);rt=setTimeout(()=>{const keep=pages[curPage()][0];size();paginate();goBlock(keep)},200)});
 async function init(){
