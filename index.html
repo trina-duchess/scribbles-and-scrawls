@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trudy’s Scribbles and Scrawls</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:wght@500;600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, quiet, a family keepsake — few hues, fine detail, air
+   IDEA: an open hardcover on a table, floral endpapers, Trudy's words in her ink
+   PICTURE: the open book itself, two pages that turn like real leaves
+   COLOUR and TYPE: deep green cloth, floral endpaper, white paper, blue-black ink; Cormorant headings, Lora narration, Caveat for her hand
+   LAYOUT: modest title, book centred and as large as the screen allows, one control bar, a side panel for conversations */
+:root{color-scheme:light dark;--bg:light-dark(#d8d1c6,#1b1918);--ink:light-dark(#2a2422,#ece6df);--soft:light-dark(#6b605a,#a99f97);
+--panel:light-dark(#faf7f2,#252120);--line:light-dark(#c9beb4,#433b37);
+--cloth:#2f5d3a;--paper:#fdfcfa;--hand:#1f2f57;--pi:#2a2422;--accent:#2f5d3a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lora,Georgia,serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;justify-content:center;text-align:center}
+header h1{font:600 32px/1.05 "Cormorant Garamond",Georgia,serif;margin:0;text-wrap:balance}
+header p{margin:0;color:var(--soft);font-size:14px}
+main{display:flex;flex-direction:column;align-items:center;padding:10px 16px 24px}
+.board{background:var(--cloth) url(endpaper.webp) center/260px repeat;padding:12px;border-radius:5px;box-shadow:0 18px 40px -14px rgba(0,0,0,.55);touch-action:pan-y}
+.book{position:relative;display:flex;perspective:2400px}
+.page{width:var(--pw);height:var(--ph);position:relative;overflow:hidden;color:var(--pi);background:var(--paper)}
+.lp{box-shadow:inset -22px 0 26px -20px rgba(0,0,0,.28);border-radius:3px 0 0 3px}
+.rp{box-shadow:inset 22px 0 26px -20px rgba(0,0,0,.28);border-radius:0 3px 3px 0}
+.single .page{border-radius:3px;box-shadow:none}
+.pin{position:absolute;inset:34px 30px 46px 34px;overflow:hidden}
+.editing .pin{overflow:auto}
+.folio{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:13px;color:#8a7f78}
+.blank{background:#fbf7ec url(endpaper.webp) center/260px repeat}
+.tp,.ch{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px}
+.tp h2{font:600 44px/1.05 "Cormorant Garamond",Georgia,serif;margin:0;text-wrap:balance}
+.tp .sub{font:italic 18px/1.4 Lora,Georgia,serif;color:#5a4f49}.tp .by{font-size:17px}
+.orn{width:70px;height:12px;color:var(--accent)}
+.ch .n{font-size:15px;color:#7a6f68}.ch h2{font:600 40px/1.05 "Cormorant Garamond",Georgia,serif;margin:0}
+.sec h3{font:600 27px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 6px;color:var(--accent)}
+.note{font:italic 14.5px/1.5 Lora,Georgia,serif;color:#6b605a;margin:0 0 14px}
+.entry{margin:0 0 12px}
+.date{font:500 13px/28px Lora,Georgia,serif;color:#4f7a58}
+.hand{font:400 21px/28px Caveat,"Segoe Print",cursive;color:var(--hand);margin:0;white-space:pre-wrap}
+[contenteditable=true]{outline:1px dashed #9fb3cf;outline-offset:2px;border-radius:2px}
+[contenteditable=true]:focus{outline:2px solid #4b6fa8}
+.leaf{position:absolute;top:0;width:var(--pw);height:var(--ph);transform-style:preserve-3d;transition:transform .75s cubic-bezier(.3,.1,.2,1);z-index:5}
+.leaf.nx{left:var(--pw);transform-origin:left center}.leaf.pv{left:0;transform-origin:right center}
+.leaf.nx.turn{transform:rotateY(-180deg)}.leaf.pv.turn{transform:rotateY(180deg)}
+.leaf>.page{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.leaf>.back{transform:rotateY(180deg)}
+.fade{animation:fd .35s ease}@keyframes fd{from{opacity:.2}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.leaf{transition:none}.fade{animation:none}}
+#measure{position:absolute;left:-9999px;top:0;visibility:hidden}
+.bar{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;max-width:960px}
+button,select,input,textarea{font:500 15px Lora,Georgia,serif;color:var(--ink)}
+button,select{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:light-dark(#f7f3ee,#2a2624);cursor:pointer}
+select{font-size:16px;max-width:260px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #4b6fa8;outline-offset:2px}
+button[aria-pressed=true],.primary{background:var(--cloth);color:#fff;border-color:var(--cloth)}
+button:disabled{opacity:.45;cursor:default}
+.turnb{width:52px;padding:0;font-size:22px}
+#ind{font-size:14px;color:var(--soft);min-width:120px;text-align:center;white-space:nowrap}
+.hint{font-size:13px;color:var(--soft);margin-top:10px;text-align:center}
+#status{font-size:13px;color:var(--soft);min-height:20px;text-align:center}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-12px 0 30px -10px rgba(0,0,0,.35);transform:translateX(105%);transition:transform .3s;z-index:20;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.dhead{padding:18px 20px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid var(--line)}
+.dhead h2{font:600 26px/1.1 "Cormorant Garamond",Georgia,serif;margin:0}.dhead p{margin:2px 0 0;font-size:14px;color:var(--soft)}
+.dbody{padding:16px 20px;overflow:auto;flex:1}
+.conv{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 12px;background:light-dark(#fff,#1f1c1b)}
+.conv summary{cursor:pointer;font-weight:500}.conv small{color:var(--soft)}
+.conv pre{white-space:pre-wrap;font:15px/1.55 Lora,Georgia,serif;margin:10px 0}
+label{display:block;font-size:14px;margin:12px 0 4px;color:var(--soft)}
+input,textarea{width:100%;font-size:16px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:light-dark(#fff,#1f1c1b)}
+textarea{min-height:220px;resize:vertical;font-weight:400}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.empty{color:var(--soft);font-style:italic}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-width:min(520px,92vw);padding:22px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font:600 26px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 8px}
+dialog p,dialog li{font-size:15px}
+.gate{max-width:520px;text-align:center;padding:40px 20px}
+.gate h2{font:600 30px/1.1 "Cormorant Garamond",Georgia,serif}
+</style>
+</head>
+<body>
+<header><h1>Trudy’s Scribbles and Scrawls</h1><p>from the journals of a writer</p></header>
+<main>
+  <div id="gate" class="gate" hidden>
+    <h2>This book is private</h2>
+    <p>Connect this device once with your family key to open the book and save changes.</p>
+    <button class="primary" id="gateBtn">Connect this device</button>
+  </div>
+  <div id="app" hidden>
+    <div class="board"><div class="book" id="book"><div class="page lp" id="L"></div><div class="page rp" id="R"></div></div></div>
+    <div class="bar">
+      <button class="turnb" id="prev" aria-label="Previous page">‹</button>
+      <span id="ind" aria-live="polite"></span>
+      <button class="turnb" id="next" aria-label="Next page">›</button>
+      <select id="toc" aria-label="Go to section"></select>
+      <button id="convBtn">Conversations</button>
+      <button id="edit" aria-pressed="false">Edit text</button>
+      <button id="copy">Copy all text</button>
+    </div>
+    <p class="hint" id="hint">Turn pages with the arrows, your keyboard, or a swipe.</p>
+    <div id="status" aria-live="polite"></div>
+  </div>
+</main>
+<aside class="drawer" id="drawer" aria-label="Conversations">
+  <div class="dhead"><div><h2>Conversations</h2><p id="dsec"></p></div><button id="dclose" aria-label="Close">Close</button></div>
+  <div class="dbody">
+    <div id="convList"></div>
+    <details id="addBox" open>
+      <summary><strong>Add a conversation</strong></summary>
+      <label for="cTitle">What you talked about</label>
+      <input id="cTitle" placeholder="Talking about Jenny and Mary Grace">
+      <label for="cDate">Date recorded</label>
+      <input id="cDate" type="date">
+      <label for="cText">Transcript — paste it here, or choose the file below</label>
+      <textarea id="cText"></textarea>
+      <label for="cFile">Transcript file (.txt)</label>
+      <input id="cFile" type="file" accept=".txt,.md,text/plain">
+      <div class="row"><button class="primary" id="cSave">Save to this section</button></div>
+    </details>
+  </div>
+</aside>
+<dialog id="conn">
+  <h2>Connect this device</h2>
+  <p>Paste the family key (a GitHub access token for the private book data). It stays on this device only.</p>
+  <label for="tok">Family key</label>
+  <input id="tok" type="password" autocomplete="off">
+  <div class="row"><button class="primary" id="tokSave">Connect</button><button id="tokCancel">Cancel</button><button id="tokForget">Forget key on this device</button></div>
+  <p id="tokMsg" class="empty"></p>
+</dialog>
+<div class="page" id="measure"><div class="pin"></div></div>
+<script>
+{
+const OWNER='trina-duchess',REPO='scribbles-and-scrawls-data',FILE='book.json';
+const API=`https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}`;
+const $=id=>document.getElementById(id);
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let token=store.get('ss-token'),DATA=null,sha=null,B=[];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dec=b64=>new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+const enc=str=>{const by=new TextEncoder().encode(str);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode(...by.subarray(i,i+8192));return btoa(s)};
+const status=t=>{$('status').textContent=t};
+async function load(){
+  status('Opening the book…');
+  const r=await fetch(API,{headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},cache:'no-store'});
+  if(r.status===401||r.status===403||r.status===404)throw new Error('key');
+  if(!r.ok)throw new Error('net');
+  const j=await r.json();sha=j.sha;
+  DATA=JSON.parse(j.encoding==='base64'&&j.content?dec(j.content):await (await fetch(j.download_url)).text());
+  DATA.conversations=DATA.conversations||[];B=DATA.blocks;status('');
+}
+let saveT=null,saving=false,again=false;
+function queueSave(msg){clearTimeout(saveT);status('Unsaved changes…');saveT=setTimeout(()=>save(msg),1500)}
+async function save(msg){
+  if(saving){again=true;return}saving=true;status('Saving…');
+  try{
+    const r=await fetch(API,{method:'PUT',headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'},body:JSON.stringify({message:msg||'Update book',content:enc(JSON.stringify(DATA,null,1)),sha})});
+    if(r.status===409||r.status===422){status('Someone else saved changes. Reloading their version — please redo your last change.');await load();paginate();goBlock(0);saving=false;return}
+    if(!r.ok)throw new Error(r.status);
+    sha=(await r.json()).content.sha;status('Saved');setTimeout(()=>{if($('status').textContent==='Saved')status('')},2000);
+  }catch(e){status('Could not save — check the connection and try again.')}
+  saving=false;if(again){again=false;save(msg)}
+}
+const orn='<svg class="orn" viewBox="0 0 70 12" aria-hidden="true"><path d="M2 6h24M44 6h24" stroke="currentColor" stroke-width="1"/><path d="M35 1l5 5-5 5-5-5z" fill="currentColor"/></svg>';
+function html(b,i){
+  if(b.k==='title')return `<div class="tp">${orn}<h2>${esc(DATA.title)}</h2><div class="sub">${esc(DATA.subtitle)}</div>${orn}<div class="by">${esc(DATA.author)}</div></div>`;
+  if(b.k==='chapter')return `<div class="ch"><div class="n">${esc(b.n)}</div><h2 data-id="${i}" data-f="t">${esc(b.t)}</h2>${orn}</div>`;
+  if(b.k==='section')return `<div class="sec"><h3 data-id="${i}" data-f="t">${esc(b.t)}</h3><p class="note" data-id="${i}" data-f="note">${esc(b.note)}</p></div>`;
+  return `<div class="entry"><div class="date" data-id="${i}" data-f="d">${esc(b.d)}</div><p class="hand" data-id="${i}" data-f="t">${esc(b.t)}</p></div>`;
+}
+const book=$('book'),L=$('L'),R=$('R'),M=$('measure');
+let pages=[],spread=true,idx=0,busy=false,editing=false;
+function size(){
+  const avail=Math.min(document.documentElement.clientWidth-32,1200);spread=avail>=760;
+  let pw=spread?(avail-24)/2:avail-24,ph=pw*10/7;const maxH=Math.max(440,innerHeight-210);
+  if(ph>maxH){ph=maxH;pw=ph*.7}
+  document.documentElement.style.setProperty('--pw',Math.floor(pw)+'px');document.documentElement.style.setProperty('--ph',Math.floor(ph)+'px');
+  book.classList.toggle('single',!spread);L.style.display=spread?'':'none';
+}
+function paginate(){
+  const inn=M.querySelector('.pin');pages=[];let cur=[];inn.innerHTML='';
+  B.forEach((b,i)=>{
+    if(b.brk&&cur.length){pages.push(cur);cur=[];inn.innerHTML=''}
+    inn.insertAdjacentHTML('beforeend',html(b,i));cur.push(i);
+    if(inn.scrollHeight>inn.clientHeight+1&&cur.length>1){cur.pop();pages.push(cur);cur=[i];inn.innerHTML=html(b,i)}
+  });
+  if(cur.length)pages.push(cur);
+}
+const seq=()=>spread?[null,...pages.map((_,n)=>n)]:pages.map((_,n)=>n);
+function inner(p){
+  if(p==null)return '';
+  const body=pages[p].map(i=>html(B[i],i)).join('');const k=B[pages[p][0]].k;
+  return `<div class="pin">${body}</div>${k==='title'||k==='chapter'?'':`<div class="folio">${p+1}</div>`}`;
+}
+function face(el,p){el.innerHTML=inner(p);el.classList.toggle('blank',p==null)}
+const total=()=>spread?Math.ceil(seq().length/2):seq().length;
+const curPage=()=>{const s=seq();return spread?(s[idx*2]??s[idx*2+1]):s[idx]};
+function show(){
+  const s=seq();
+  if(spread){face(L,s[idx*2]);face(R,s[idx*2+1])}else{face(R,s[idx]);R.classList.remove('fade');void R.offsetWidth;R.classList.add('fade')}
+  setEdit();ind();
+}
+function curSection(){const top=Math.max(...pages[curPage()]);let sec=-1;B.forEach((b,i)=>{if(b.k==='section'&&i<=top)sec=i});return sec}
+function ind(){
+  const s=seq();let t;
+  if(spread){const n=[s[idx*2],s[idx*2+1]].filter(x=>x!=null).map(x=>x+1);t=n.length>1?`Pages ${n[0]}–${n[1]} of ${pages.length}`:`Page ${n[0]} of ${pages.length}`}else t=`Page ${idx+1} of ${pages.length}`;
+  $('ind').textContent=t;$('prev').disabled=idx<=0;$('next').disabled=idx>=total()-1;
+  const sec=curSection();$('toc').value=String(sec<0?0:sec);
+  const c=sec<0?0:DATA.conversations.filter(x=>x.section===B[sec].id).length;$('convBtn').textContent=c?`Conversations (${c})`:'Conversations';
+  if($('drawer').classList.contains('open'))renderConv();
+}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function turn(dir){
+  if(busy)return;const n=idx+dir;if(n<0||n>=total())return;
+  if(!spread||reduce){idx=n;show();return}
+  busy=true;const s=seq(),leaf=document.createElement('div');
+  const mk=(p,c)=>`<div class="page ${c}${p==null?' blank':''}">${inner(p)}</div>`;
+  if(dir>0){leaf.className='leaf nx';leaf.innerHTML=mk(s[idx*2+1],'front rp')+mk(s[n*2],'back lp');face(R,s[n*2+1])}
+  else{leaf.className='leaf pv';leaf.innerHTML=mk(s[idx*2],'front lp')+mk(s[n*2+1],'back rp');face(L,s[n*2])}
+  book.appendChild(leaf);void leaf.offsetWidth;leaf.classList.add('turn');
+  let done=false;const fin=()=>{if(done)return;done=true;idx=n;leaf.remove();show();busy=false};
+  leaf.addEventListener('transitionend',fin);setTimeout(fin,1000);
+}
+function goBlock(bi){const p=pages.findIndex(pg=>pg.includes(bi));idx=p<0?0:(spread?Math.floor((p+1)/2):p);show()}
+function setEdit(){book.classList.toggle('editing',editing);book.querySelectorAll('[data-id]').forEach(el=>{el.contentEditable=editing?'true':'false'})}
+book.addEventListener('input',e=>{const el=e.target.closest('[data-id]');if(!el)return;B[+el.dataset.id][el.dataset.f]=el.innerText;queueSave('Edit text')});
+$('edit').addEventListener('click',()=>{
+  editing=!editing;$('edit').setAttribute('aria-pressed',String(editing));$('edit').textContent=editing?'Done editing':'Edit text';
+  $('hint').textContent=editing?'Click any words on the page to change them. Changes save for everyone.':'Turn pages with the arrows, your keyboard, or a swipe.';
+  if(!editing){const keep=pages[curPage()][0];paginate();goBlock(keep)}else setEdit();
+});
+$('copy').addEventListener('click',async()=>{
+  const txt=B.map(b=>b.k==='title'?`${DATA.title}\n${DATA.subtitle}\n${DATA.author}\n`:b.k==='chapter'?`${b.n}\n${b.t}\n`:b.k==='section'?`\n${b.t}\n(${b.note})\n`:`${b.d}\n${b.t}\n`).join('\n');
+  try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}
+  setTimeout(()=>{$('copy').textContent='Copy all text'},1800);
+});
+$('prev').addEventListener('click',()=>turn(-1));$('next').addEventListener('click',()=>turn(1));
+document.addEventListener('keydown',e=>{if(editing||e.target.closest('input,textarea,select,dialog,.drawer'))return;if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)});
+let sx=null;book.addEventListener('pointerdown',e=>{if(!editing)sx=e.clientX});
+book.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>50)turn(dx<0?1:-1)});
+$('toc').addEventListener('change',()=>goBlock(+$('toc').value));
+// conversations
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+function renderConv(){
+  const sec=curSection();
+  if(sec<0){$('dsec').textContent='Turn to a section to see its conversations.';$('convList').innerHTML='';$('addBox').hidden=true;return}
+  $('addBox').hidden=false;$('dsec').textContent=B[sec].t;
+  const list=DATA.conversations.filter(c=>c.section===B[sec].id).sort((a,b)=>b.date.localeCompare(a.date));
+  $('convList').innerHTML=list.length?list.map(c=>`<details class="conv"><summary>${esc(c.title||'Conversation')}<br><small>${esc(c.date)}</small></summary><pre>${esc(c.text)}</pre><button data-del="${esc(c.id)}">Delete</button></details>`).join(''):'<p class="empty">No conversations saved for this section yet.</p>';
+}
+$('convBtn').addEventListener('click',()=>{$('drawer').classList.add('open');$('cDate').value=$('cDate').value||today();renderConv()});
+$('dclose').addEventListener('click',()=>$('drawer').classList.remove('open'));
+$('cFile').addEventListener('change',async()=>{const f=$('cFile').files[0];if(f){$('cText').value=await f.text();if(!$('cTitle').value)$('cTitle').value=f.name.replace(/\.[^.]+$/,'')}});
+$('cSave').addEventListener('click',()=>{
+  const sec=curSection(),text=$('cText').value.trim();if(sec<0||!text){$('cText').focus();return}
+  DATA.conversations.push({id:'c'+Date.now(),section:B[sec].id,title:$('cTitle').value.trim(),date:$('cDate').value||today(),text});
+  $('cTitle').value='';$('cText').value='';$('cFile').value='';renderConv();ind();save('Add conversation: '+B[sec].t);
+});
+let pendingDel=null;
+$('convList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-del]');if(!b)return;
+  if(pendingDel!==b.dataset.del){pendingDel=b.dataset.del;b.textContent='Tap again to delete';return}
+  DATA.conversations=DATA.conversations.filter(c=>c.id!==pendingDel);pendingDel=null;renderConv();ind();save('Delete conversation');
+});
+// connect
+function openConn(msg){$('tokMsg').textContent=msg||'';$('tok').value='';$('conn').showModal()}
+$('gateBtn').addEventListener('click',()=>openConn());
+$('tokCancel').addEventListener('click',()=>$('conn').close());
+$('tokForget').addEventListener('click',()=>{store.del('ss-token');token=null;$('conn').close();location.reload()});
+$('tokSave').addEventListener('click',async()=>{token=$('tok').value.trim();if(!token)return;$('tokMsg').textContent='Checking…';
+  try{await load();store.set('ss-token',token);$('conn').close();startBook()}catch(e){$('tokMsg').textContent=e.message==='key'?'That key did not open the book. Check it and try again.':'Could not reach GitHub. Check the internet connection.'}});
+function startBook(){
+  $('gate').hidden=true;$('app').hidden=false;
+  $('toc').innerHTML='<option value="0">Title page</option>'+B.map((b,i)=>b.k==='section'?`<option value="${i}">${esc(b.t)}</option>`:'').join('');
+  size();paginate();idx=0;show();
+}
+let rt;addEventListener('resize',()=>{if(!DATA)return;clearTimeout(rt);rt=setTimeout(()=>{const keep=pages[curPage()][0];size();paginate();goBlock(keep)},200)});
+async function init(){
+  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  if(!token){$('gate').hidden=false;return}
+  try{await load();startBook()}catch(e){$('gate').hidden=false;status('');if(e.message==='key'){store.del('ss-token');token=null}else $('gate').querySelector('p').textContent='Could not reach GitHub. Check the internet connection and reload.'}
+}
+init();
+}
+</script>
+</body>
+</html>
