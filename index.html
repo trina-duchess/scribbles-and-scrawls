@@ -60,6 +60,8 @@ main{display:flex;flex-direction:column;align-items:center;padding:10px 16px 24p
 .sec h3{font:600 27px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 6px;color:var(--accent)}
 .write{font:17px/1.65 Lora,Georgia,serif;color:#2a2422;margin:0 0 12px;white-space:pre-wrap;outline:none;cursor:text}
 .write.first{flex:1}
+.page.active{box-shadow:inset 0 0 0 2px #9cbca3}
+.full{font-size:12px;color:#8a5a5a;text-align:center;position:absolute;bottom:30px;left:0;right:0}
 .write:empty::before{content:attr(data-ph);color:#b3aaa3;font-style:italic}
 .write:focus{box-shadow:inset 0 -1px 0 #c9d6c9}
 .onote{font:italic 15px/1.5 Lora,Georgia,serif;color:var(--soft);margin:0 0 14px}
@@ -128,6 +130,8 @@ dialog p,dialog li{font-size:15px}
       <span id="ind" aria-live="polite"></span>
       <button class="turnb" id="next" aria-label="Next page">›</button>
       <select id="toc" aria-label="Go to section"></select>
+      <button id="addPg">Add page</button>
+      <button id="delPg">Delete page</button>
       <button id="convBtn">Journal &amp; conversations</button>
       <button id="edit" aria-pressed="false">Edit text</button>
       <button id="copy">Copy all text</button>
@@ -223,9 +227,18 @@ function size(){
   book.classList.toggle('single',!spread);L.style.display=spread?'':'none';
 }
 let PIECES={};
-const writeHTML=(i,j)=>`<p class="write${j===0?' first':''}" data-w="${i}" data-part="${j}" contenteditable="true" data-ph="${j===0?'Begin writing here…':''}">${esc(PIECES[i][j])}</p>`;
+const writeHTML=(i,j)=>`<p class="write first" data-w="${i}" data-part="${j}" contenteditable="true" data-ph="${j===0?'Begin writing here…':'Keep writing here…'}">${esc(B[i].pages[j])}</p>`;
+function splitLegacy(i){
+  const inn=M.querySelector('.pin'),paras=(B[i].t||'').split(/\n{2,}/),out=[];let cur=[],head=B[i-1]&&B[i-1].k==='section'?html(B[i-1],i-1):'';
+  const fits=()=>{inn.innerHTML=head+`<p class="write first">${esc(cur.join('\n\n'))}</p>`;return inn.scrollHeight<=inn.clientHeight+1};
+  paras.forEach(pa=>{cur.push(pa);if(!fits()&&cur.length>1){cur.pop();out.push(cur.join('\n\n'));cur=[pa];head=''}});
+  out.push(cur.join('\n\n'));inn.innerHTML='';return out;
+}
 const itemHTML=x=>B[x.i].k==='write'?writeHTML(x.i,x.j):html(B[x.i],x.i);
 function paginate(){
+  let migrated=false;
+  B.forEach((b,i)=>{if(b.k==='write'&&!Array.isArray(b.pages)){b.pages=splitLegacy(i);delete b.t;migrated=true}});
+  if(migrated)queueSave('Convert writing to pages');
   const inn=M.querySelector('.pin');pages=[];PIECES={};let cur=[];inn.innerHTML='';
   const add=x=>{
     inn.insertAdjacentHTML('beforeend',itemHTML(x));cur.push(x);
@@ -233,7 +246,7 @@ function paginate(){
   };
   B.forEach((b,i)=>{
     if(b.brk&&cur.length){pages.push(cur);cur=[];inn.innerHTML=''}
-    if(b.k==='write'){PIECES[i]=(b.t||'').split(/\n{2,}/);PIECES[i].forEach((_,j)=>add({i,j}))}
+    if(b.k==='write'){b.pages.forEach((_,j)=>{if(j>0&&cur.length){pages.push(cur);cur=[];inn.innerHTML=''}inn.insertAdjacentHTML('beforeend',writeHTML(i,j));cur.push({i,j})})}
     else add({i,j:0});
   });
   if(cur.length)pages.push(cur);
@@ -250,7 +263,7 @@ const curPage=()=>{const s=seq();return spread?(s[idx*2]??s[idx*2+1]):s[idx]};
 function show(){
   const s=seq();
   if(spread){face(L,s[idx*2]);face(R,s[idx*2+1])}else{face(R,s[idx]);R.classList.remove('fade');void R.offsetWidth;R.classList.add('fade')}
-  setEdit();ind();
+  setEdit();setActive();ind();
 }
 let chosen=null;
 const secOfPage=p=>{if(p==null)return -1;const top=Math.max(...pages[p].map(x=>x.i));let sec=-1;B.forEach((b,i)=>{if(b.k==='section'&&i<=top)sec=i});return sec};
@@ -281,14 +294,36 @@ function turn(dir){
   leaf.addEventListener('transitionend',fin);setTimeout(fin,1000);
 }
 function goBlock(bi){const p=pages.findIndex(pg=>pg.some(x=>x.i===bi));idx=p<0?0:(spread?Math.floor((p+1)/2):p);show()}
-book.addEventListener('focusout',e=>{
-  const w=e.target.closest('[data-w]');if(!w)return;const pin=w.closest('.pin');
-  if(pin&&pin.scrollHeight>pin.clientHeight+1){const i=+w.dataset.w;paginate();goBlock(i)}
+function markFull(w){const pg=w.closest('.page'),pin=w.closest('.pin');if(!pg||!pin)return;let f=pg.querySelector('.full');const over=pin.scrollHeight>pin.clientHeight+1;
+  if(over&&!f){pg.insertAdjacentHTML('beforeend','<div class="full">This page is full — use Add page to keep writing</div>')}else if(!over&&f)f.remove()}
+// the page that Add/Delete page act on
+let side='R';
+const pageOnSide=sd=>{const s=seq();return spread?s[idx*2+(sd==='R'?1:0)]:s[idx]};
+const writeOn=p=>p==null?null:pages[p].find(x=>B[x.i].k==='write')||null;
+function setActive(){
+  if(!spread)side='R';
+  else if(!writeOn(pageOnSide(side)))side=writeOn(pageOnSide('R'))?'R':'L';
+  const w=writeOn(pageOnSide(side));
+  L.classList.toggle('active',spread&&side==='L'&&!!w);R.classList.toggle('active',side==='R'&&!!w&&spread);
+  $('addPg').disabled=!w;$('delPg').disabled=!w||B[w.i].pages.length<2;$('delPg').textContent='Delete page';delArm=false;
+  book.querySelectorAll('.write').forEach(markFull);
+}
+function goItem(i,j){const p=pages.findIndex(pg=>pg.some(x=>x.i===i&&x.j===j));if(p<0)return;idx=spread?Math.floor((p+1)/2):p;side=spread&&(p+1)%2===1?'R':'L';show()}
+$('addPg').addEventListener('click',()=>{
+  const w=writeOn(pageOnSide(side));if(!w)return;B[w.i].pages.splice(w.j+1,0,'');paginate();goItem(w.i,w.j+1);
+  queueSave('Add page: '+(B[curSection()]?.t||''));
+  const el=book.querySelector(`[data-w="${w.i}"][data-part="${w.j+1}"]`);if(el)el.focus();
+});
+let delArm=false;
+$('delPg').addEventListener('click',()=>{
+  const w=writeOn(pageOnSide(side));if(!w||B[w.i].pages.length<2)return;
+  if(B[w.i].pages[w.j].trim()&&!delArm){delArm=true;$('delPg').textContent='Tap again — this page has writing';return}
+  B[w.i].pages.splice(w.j,1);paginate();goItem(w.i,Math.max(0,w.j-1));queueSave('Delete page: '+(B[curSection()]?.t||''));
 });
 function setEdit(){book.classList.toggle('editing',editing);book.querySelectorAll('[data-id]').forEach(el=>{el.contentEditable=editing?'true':'false'})}
 book.addEventListener('input',e=>{
   const w=e.target.closest('[data-w]');
-  if(w){const i=+w.dataset.w,j=+w.dataset.part;PIECES[i][j]=w.innerText.replace(/\n$/,'');B[i].t=PIECES[i].join('\n\n');queueSave('Writing: '+(B[curSection()]?.t||''));return}
+  if(w){const i=+w.dataset.w,j=+w.dataset.part;B[i].pages[j]=w.innerText.replace(/\n$/,'');queueSave('Writing: '+(B[curSection()]?.t||''));markFull(w);return}
   const el=e.target.closest('[data-id]');if(!el)return;B[+el.dataset.id][el.dataset.f]=el.innerText;queueSave('Edit text')});
 $('edit').addEventListener('click',()=>{
   editing=!editing;$('edit').setAttribute('aria-pressed',String(editing));$('edit').textContent=editing?'Done editing':'Edit text';
@@ -296,7 +331,7 @@ $('edit').addEventListener('click',()=>{
   if(!editing){const keep=pages[curPage()][0].i;paginate();goBlock(keep)}else setEdit();
 });
 $('copy').addEventListener('click',async()=>{
-  const txt=B.map(b=>b.k==='title'?`${DATA.title}\n${DATA.subtitle}\n${DATA.author}\n`:b.k==='chapter'?`${b.n}\n${b.t}\n`:b.k==='section'?`\n${b.t}\n`:b.k==='write'?`${b.t||''}\n`:`${b.d}\n${b.t}\n`).join('\n');
+  const txt=B.map(b=>b.k==='title'?`${DATA.title}\n${DATA.subtitle}\n${DATA.author}\n`:b.k==='chapter'?`${b.n}\n${b.t}\n`:b.k==='section'?`\n${b.t}\n`:b.k==='write'?`${(b.pages||[b.t||'']).join('\n\n')}\n`:`${b.d}\n${b.t}\n`).join('\n');
   try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}
   setTimeout(()=>{$('copy').textContent='Copy all text'},1800);
 });
@@ -305,7 +340,7 @@ document.addEventListener('keydown',e=>{if(editing||e.target.isContentEditable||
 let sx=null;book.addEventListener('pointerdown',e=>{sx=(editing||e.target.closest('[contenteditable=true]'))?null:e.clientX});
 book.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>50){if(!isOpen){if(dx<0)openBook()}else turn(dx<0?1:-1)}});
 // tapping a page makes its section the current one (for the picker and the side panel)
-[L,R].forEach(el=>el.addEventListener('click',()=>{const s=seq();const p=spread?s[idx*2+(el===R?1:0)]:s[idx];const sec=secOfPage(p);if(sec>=0&&sec!==curSection()){chosen=sec;ind()}}));
+[L,R].forEach(el=>el.addEventListener('click',()=>{if(spread&&side!==(el===R?'R':'L')){side=el===R?'R':'L';setActive()}const s=seq();const p=spread?s[idx*2+(el===R?1:0)]:s[idx];const sec=secOfPage(p);if(sec>=0&&sec!==curSection()){chosen=sec;ind()}}));
 $('toc').addEventListener('change',()=>{const v=+$('toc').value;chosen=B[v]&&B[v].k==='section'?v:null;goBlock(v)});
 // conversations
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
